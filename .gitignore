@@ -1,0 +1,4 @@
+# Cloudflare local secrets
+.dev.vars
+.env
+.env.*

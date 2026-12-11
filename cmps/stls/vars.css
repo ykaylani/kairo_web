@@ -1,0 +1,59 @@
+:root {
+  --c-forest-950: #071713;
+  --c-forest-900: #0d2b24;
+  --c-forest-850: #0f2620;
+
+  --c-emerald-900: #064e3b;
+  --c-emerald-750: #125644;
+  --c-emerald-500: #10b981;
+  --c-emerald-400: #34d399;
+
+  --c-sky-500: #0ea5e9;
+  --c-amber-400: #fbbf24;
+  --c-coral-400: #f87171;
+
+  --c-mint-50: #f2fbf7;
+  --c-mint-100: #e6f8f0;
+
+  --c-white: #fff;
+  --c-black: #000;
+  
+  
+  
+
+  --bg-top: var(--c-forest-950);
+  --bg-bottom: var(--c-forest-900);
+
+  --bg-appbar: color-mix(in srgb, var(--c-forest-950) 65%, transparent);
+  --bg-modal: color-mix(in srgb, var(--c-forest-850) 78%, transparent);
+  --bg-input: color-mix(in srgb, var(--c-white) 7%, transparent);
+
+  --surface-glass: color-mix(in srgb, var(--c-white) 8%, transparent);
+  --border-glass: color-mix(in srgb, var(--c-white) 16%, transparent);
+
+  --text-primary: var(--c-mint-50);
+  --text-secondary: color-mix(in srgb, var(--c-mint-100) 72%, transparent);
+
+  --accent: var(--c-emerald-400);
+  --accent-contrast: var(--c-emerald-900);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --warn: var(--c-amber-400);
+  --danger: var(--c-coral-400);
+
+
+
+
+  --radius: 18px;
+  --radius-sm: 10px;
+  --radius-full: 999px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}

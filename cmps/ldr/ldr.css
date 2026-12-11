@@ -1,0 +1,104 @@
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-forest-950);
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.page-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-content {
+  width: min(280px, 85vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.loader-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--border-glass);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: kairoSpin 0.85s linear infinite;
+}
+
+.loader-content h2 {
+  font-size: 1.5rem;
+  color: var(--text-primary);
+}
+
+.loader-content p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.loader-track {
+  width: 180px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-track);
+}
+
+.loader-track span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--c-emerald-500),
+    var(--c-sky-500),
+    var(--c-emerald-400)
+  );
+  animation: kairoProgress 1.4s ease-in-out infinite;
+}
+
+@keyframes kairoSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes kairoProgress {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(360%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-spinner,
+  .loader-track span {
+    animation: none;
+  }
+}
+
+.loader-percentage {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.loader-percentage[hidden] {
+  display: none;
+}
+
+.loader-track.is-determinate span {
+  animation: none;
+  transform: none;
+  transition: width 0.25s ease;
+}
+
+.page-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
