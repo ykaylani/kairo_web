@@ -356,3 +356,111 @@ body {
 .hidden {
   display: none !important;
 }
+
+/* Water History Chart */
+.chart-block {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-glass);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chart-readout {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.chart-ranges {
+  display: flex;
+  gap: 4px;
+}
+
+.range-pill {
+  border: 1px solid var(--border-glass);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.range-pill.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.chart-svg {
+  width: 100%;
+  height: 112px;
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chart-grid {
+  stroke: var(--border-glass);
+  stroke-width: 1;
+}
+
+.chart-thresh {
+  stroke: var(--danger);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.7;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-cursor {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.8;
+}
+
+.chart-dot,
+.chart-dot-static {
+  fill: var(--accent);
+  stroke: var(--bg-top);
+  stroke-width: 2;
+}
+
+.chart-ylabel {
+  fill: var(--text-secondary);
+  font-size: 9px;
+  text-anchor: end;
+  opacity: 0.75;
+}
+
+.chart-xlabel {
+  fill: var(--text-secondary);
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.chart-empty-text {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  text-anchor: middle;
+  opacity: 0.75;
+}

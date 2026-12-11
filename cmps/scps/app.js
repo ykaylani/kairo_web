@@ -1,10 +1,12 @@
 import { initLoader, withLoading } from "../ldr/ldr.js";
+import { renderHistoryChart, bindChartScrubbing } from "./chart.js";
 
 const STORAGE_KEY = "kairo_plants_v1";
 const TOKEN_RE = /^[a-f0-9]{16}$/i;
 
 let plants = [];
 const readings = new Map();
+const chartRanges = new Map();
 let editingToken = null;
 let pollTimer = null;
 
@@ -122,6 +124,7 @@ async function updateDashboard() {
 
   listEl.innerHTML = plants.map((plant) => {
     const r = readings.get(plant.token);
+    const days = chartRanges.get(plant.token) || 90;
     const hasReading = r && typeof r.moisture === "number";
 
     let pillClass = "status-wait";
@@ -167,6 +170,8 @@ async function updateDashboard() {
         <div class="bar-track">
           <div class="bar-fill" style="width:${barWidth}%; background:${barColor};"></div>
         </div>
+
+        ${renderHistoryChart(plant, r, days)}
 
         <div class="card-footer">
           <span>${escapeHtml(footerText)}</span>
@@ -264,11 +269,20 @@ async function initializeDashboard() {
   document.getElementById("addPlantBtn").addEventListener("click", () => openPlantModal());
   document.getElementById("emptyAddBtn").addEventListener("click", () => openPlantModal());
 
-  document.getElementById("plantList").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-edit]");
-    if (btn) openPlantModal(btn.dataset.edit);
-  });
+    const plantListEl = document.getElementById("plantList");
+    bindChartScrubbing(plantListEl, readings);
 
+    plantListEl.addEventListener("click", (e) => {
+      const rangeBtn = e.target.closest("[data-chart-days]");
+      if (rangeBtn) {
+        chartRanges.set(rangeBtn.dataset.chartToken, Number(rangeBtn.dataset.chartDays));
+        updateDashboard();
+        return;
+      }
+
+      const editBtn = e.target.closest("[data-edit]");
+      if (editBtn) openPlantModal(editBtn.dataset.edit);
+    });
   const modal = document.getElementById("plantModal");
   const thresholdInput = document.getElementById("thresholdInput");
   thresholdInput.addEventListener("input", () => {
@@ -318,6 +332,7 @@ async function initializeDashboard() {
 
 async function initApp() {
   await initLoader();
+  localStorage.setItem("kairo_entered", "1");
   await withLoading("Preparing your garden...", async (loader) => {
     loader.update("Loading saved plants", 20);
     await loadPlants();

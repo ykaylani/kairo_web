@@ -5,14 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1f1a" />
 
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("landing")) return;
+
+      if (params.has("d")) {
+        window.location.replace("/app.html" + window.location.search);
+        return;
+      }
+
+      if (localStorage.getItem("kairo_entered") === "1") {
+        window.location.replace("/app.html");
+      }
+    })();
+  </script>
+
   <title>Kairo</title>
-  <link rel="stylesheet" href="./cmps/stls/main.css" />
-  <script type="module" src="./cmps/scps/app.js"></script>
-  
   <link rel="manifest" href="/manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
+
+  <link rel="stylesheet" href="./cmps/stls/main.css" />
+  <link rel="stylesheet" href="./cmps/stls/lnd.css" />
 </head>
 
 <body>
@@ -22,72 +38,110 @@
     <span class="grd grd-3"></span>
   </div>
 
-  <div id="app-loader"></div>
-
   <header class="app-bar">
     <div class="brand">
       <h1>Kairo</h1>
     </div>
 
     <div class="header-actions">
-      <button id="refreshBtn" class="icon-btn">↻</button>
-      <button id="addPlantBtn" class="pill-btn">+ Add Plant</button>
+      <a href="/app.html" class="pill-btn accent nav-link">Open App →</a>
     </div>
   </header>
 
-  <main class="container">
-    <section id="summaryBanner" class="glass-card summary-banner">
-      <div id="summaryStatus" class="summary-title">Loading plants</div>
-      <div id="summarySub" class="summary-sub">Checking sensor readings</div>
+  <main class="container landing-container">
+  
+    <section class="glass-card hero-card">
+      <span class="hero-badge">Zero Accounts • Zero Subscriptions</span>
+      <h2 class="hero-title">Know the exact moment your plants need water</h2>
+      <p class="hero-sub">
+        Place Kairo in any pot, scan the QR code on the enclosure, and check live soil moisture
+        from your iPhone or Android home screen.
+      </p>
+
+      <div class="hero-actions">
+        <a href="/app.html" class="pill-btn accent nav-link">Launch Kairo App</a>
+        <a href="#how-it-works" class="pill-btn ghost nav-link">How It Works</a>
+      </div>
+
+      <div class="preview-card" aria-hidden="true">
+        <div class="plant-top">
+          <div>
+            <div class="plant-name">Monstera Deliciosa</div>
+            <div class="plant-meta">Water below 30% • Sensor a84f1c</div>
+          </div>
+          <span class="status-pill status-ok">Healthy</span>
+        </div>
+        <div class="moisture-row">
+          <span class="moisture-value">68%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: 68%; background: var(--accent);"></div>
+        </div>
+        <div class="card-footer">
+          <span>Updated just now</span>
+          <span>Live Soil Sync</span>
+        </div>
+      </div>
     </section>
 
-    <section id="plantList" class="plant-grid" aria-live="polite"></section>
+    <section id="how-it-works" class="steps-grid">
+      <article class="glass-card step-card">
+        <span class="step-num">1</span>
+        <h3>Drop It in the Pot</h3>
+        <p>
+          Insert the corrosion-resistant capacitive probe into your soil
+        </p>
+      </article>
 
-    <section id="emptyState" class="glass-card empty-state hidden">
-      <div class="empty-icon">🌱</div>
-      <h2>No plants added yet</h2>
-      <p>Scan your Kairo sensor QR code or add a plant manually.</p>
-      <button id="emptyAddBtn" class="pill-btn accent">Add Your First Plant</button>
+      <article class="glass-card step-card">
+        <span class="step-num">2</span>
+        <h3>Scan &amp; Pair Instantly</h3>
+        <p>
+          Connect to Wi-Fi once and scan the QR sticker. Your plant appears immediately
+        </p>
+      </article>
+
+      <article class="glass-card step-card">
+        <span class="step-num">3</span>
+        <h3>Water With Confidence</h3>
+        <p>
+          Calibrate to your exact potting mix from your phone and get clear alerts
+        </p>
+      </article>
     </section>
+
+    <section class="glass-card specs-card">
+      <h2>Built for Effortless Plant Care</h2>
+      <div class="specs-grid">
+        <div class="spec-item">
+          <strong>Multi-Month Battery</strong>
+          <span>Runs on 3 standard AA batteries with ultra-low-power deep sleep</span>
+        </div>
+        <div class="spec-item">
+          <strong>iOS &amp; Android Webapp</strong>
+          <span>Add straight to your home screen—no App Store download needed</span>
+        </div>
+        <div class="spec-item">
+          <strong>Custom Soil Calibration</strong>
+          <span>One-tap Dry and Wet calibration tailored to each plant's soil</span>
+        </div>
+        <div class="spec-item">
+          <strong>Private by Design</strong>
+          <span>Your plant list lives on your device with zero tracking or accounts</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass-card cta-card">
+      <h2>Already have a Kairo sensor?</h2>
+      <p>Open the dashboard to pair your device or check your plants</p>
+      <a href="/app.html" class="pill-btn accent nav-link">Go to Dashboard</a>
+    </section>
+
+    <footer class="landing-footer">
+      <span>Kairo Smart Plant Monitor</span>
+      <a href="/app.html">Open App</a>
+    </footer>
   </main>
-
-  <dialog id="plantModal" class="glass-modal">
-    <form id="plantForm" method="dialog">
-      <h2 id="modalTitle">Add Plant</h2>
-
-      <label class="field">
-        <span>Plant Name</span>
-        <input id="plantNameInput" type="text" placeholder="e.g. Monstera" required />
-      </label>
-
-      <label class="field">
-        <span>Sensor Code (or paste QR link)</span>
-        <input id="plantTokenInput" type="text" placeholder="16-character code" required />
-      </label>
-
-      <label class="field">
-        <span>Water Alert Below: <strong id="thresholdLabel">30%</strong></span>
-        <input id="thresholdInput" type="range" min="10" max="80" step="5" value="30" />
-      </label>
-
-      <div id="calibrationBox" class="field hidden">
-        <span>Sensor Calibration <small id="calMeta"></small></span>
-        <div style="display:flex; gap:8px; margin-top:4px;">
-          <button type="button" id="calDryBtn" class="pill-btn ghost" style="flex:1;">Set Dry</button>
-          <button type="button" id="calWetBtn" class="pill-btn ghost" style="flex:1;">Set Wet</button>
-        </div>
-        <small id="calStatus" style="margin-top:4px;"></small>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" id="deletePlantBtn" class="pill-btn danger hidden">Delete</button>
-        <div class="modal-right">
-          <button type="button" id="cancelModalBtn" class="pill-btn ghost">Cancel</button>
-          <button type="submit" class="pill-btn accent">Save</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
 </body>
 </html>
-

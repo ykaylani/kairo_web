@@ -1,7 +1,7 @@
 {
   "name": "Kairo",
   "short_name": "Kairo",
-  "start_url": "/",
+  "start_url": "/app.html",
   "display": "standalone",
   "background_color": "#0b1f1a",
   "theme_color": "#0b1f1a",
