@@ -1,5 +1,5 @@
 import { initLoader, withLoading } from "../ldr/ldr.js";
-import { renderHistoryChart, bindChartScrubbing } from "./chart.js";
+import { renderHistoryChart, bindChartScrubbing } from "../fncs/chart.js";
 
 const STORAGE_KEY = "kairo_plants_v1";
 const TOKEN_RE = /^[a-f0-9]{16}$/i;
