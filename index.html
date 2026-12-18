@@ -4,144 +4,535 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1f1a" />
-
   <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      if (params.has("landing")) return;
-
-      if (params.has("d")) {
-        window.location.replace("/app.html" + window.location.search);
-        return;
-      }
-
-      if (localStorage.getItem("kairo_entered") === "1") {
-        window.location.replace("/app.html");
-      }
+    (() => {
+      const p = new URLSearchParams(location.search);
+      if (p.has("landing")) return;
+      if (p.has("d")) location.replace("/app.html" + location.search);
+      else if (localStorage.getItem("kairo_entered") === "1") location.replace("/app.html");
     })();
   </script>
-
   <title>Kairo</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-
   <link rel="stylesheet" href="./cmps/stls/main.css" />
   <link rel="stylesheet" href="./cmps/stls/lnd.css" />
 </head>
 
-<body>
-  <div class="bg-shapes" aria-hidden="true">
-    <span class="grd grd-1"></span>
-    <span class="grd grd-2"></span>
-    <span class="grd grd-3"></span>
+<body class="landing-body">
+  <div class="bg-stage" aria-hidden="true">
+    <canvas id="kairoBg"></canvas>
+    <div class="bg-vignette"></div>
+    <div class="bg-grain"></div>
   </div>
 
-  <header class="app-bar">
-    <div class="brand">
-      <h1>Kairo</h1>
+  <header class="app-bar landing-nav">
+    <div class="wrap nav-inner">
+      <a href="#top" class="brand brand-link"><h1>Kairo</h1></a>
+      <nav class="header-actions" aria-label="Primary">
+        <a href="#setup" class="nav-text-link">Setup</a>
+        <a href="#alerts" class="nav-text-link">Thresholds</a>
+        <a href="#highlights" class="nav-text-link">Overview</a>
+        <a href="#hardware" class="nav-text-link">Hardware</a>
+        <a href="/app.html" class="pill-btn accent nav-link">Open App</a>
+      </nav>
     </div>
-
-    <div class="header-actions">
-      <a href="/app.html" class="pill-btn accent nav-link">Open App →</a>
-    </div>
+    <div class="scroll-meter" aria-hidden="true"></div>
   </header>
 
-  <main class="container landing-container">
-  
-    <section class="glass-card hero-card">
-      <span class="hero-badge">Zero Accounts • Zero Subscriptions</span>
-      <h2 class="hero-title">Know the exact moment your plants need water</h2>
-      <p class="hero-sub">
-        Place Kairo in any pot, scan the QR code on the enclosure, and check live soil moisture
-        from your iPhone or Android home screen.
-      </p>
+  <main id="top" class="page">
+    <!-- 0. Sticky Receding Hero -->
+    <section id="heroBand" class="band band-hero" data-scene="0">
+      <div class="hero-sticky">
+        <img class="flora flora-tl sway" src="./cmps/imgs/leaf-frond.svg" alt="" aria-hidden="true" draggable="false" />
+        <img class="flora flora-br sway-alt" src="./cmps/imgs/leaf-monstera.svg" alt="" aria-hidden="true" draggable="false" />
 
-      <div class="hero-actions">
-        <a href="/app.html" class="pill-btn accent nav-link">Launch Kairo App</a>
-        <a href="#how-it-works" class="pill-btn ghost nav-link">How It Works</a>
-      </div>
-
-      <div class="preview-card" aria-hidden="true">
-        <div class="plant-top">
-          <div>
-            <div class="plant-name">Monstera Deliciosa</div>
-            <div class="plant-meta">Water below 30% • Sensor a84f1c</div>
+        <div class="wrap hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Soil Moisture Sensor</p>
+            <h2 class="hero-title">Water when the<br />soil says so.</h2>
+            <p class="hero-sub">
+              Press Kairo into a pot, scan the shell, and check live moisture straight from your
+              browser. No app store, no sign-in.
+            </p>
+            <div class="hero-actions">
+              <a href="/app.html" class="pill-btn accent nav-link cta-lg">Open Dashboard →</a>
+              <a href="#setup" class="text-cta">How it works</a>
+            </div>
           </div>
-          <span class="status-pill status-ok">Healthy</span>
+
+          <div class="hero-visual">
+            <div class="phone-shell">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-topbar">
+                <span class="phone-brand">Kairo</span>
+                <span class="phone-live"><span class="live-dot"></span>Live Sync</span>
+              </div>
+
+              <div class="phone-plant">
+                <div class="plant-top">
+                  <div>
+                    <div class="plant-name">Monstera Deliciosa</div>
+                    <div class="plant-meta">Alert below 30% • a84f1c</div>
+                  </div>
+                  <span id="demoPill" class="status-pill status-dry">Needs Water</span>
+                </div>
+
+                <div class="demo-reading">
+                  <span id="demoPct" class="moisture-value">24%</span>
+                  <span id="demoHint" class="demo-hint">Soil is dry</span>
+                </div>
+
+                <div class="bar-track">
+                  <div id="demoBar" class="bar-fill" style="width: 24%; background: var(--danger);"></div>
+                </div>
+
+                <div class="demo-chart">
+                  <div class="demo-chart-label">
+                    <span>90-Day Moisture</span>
+                    <span>Updated just now</span>
+                  </div>
+                  <svg viewBox="0 0 260 76" class="demo-svg" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="demoGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.32" />
+                        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="0" y1="53" x2="260" y2="53" class="chart-thresh" />
+                    <path id="demoArea" d="M0,18 L34,42 L68,54 L82,14 L120,40 L158,56 L174,16 L216,44 L260,58 L260,76 L0,76 Z" fill="url(#demoGrad)" />
+                    <path id="demoLine" d="M0,18 L34,42 L68,54 L82,14 L120,40 L158,56 L174,16 L216,44 L260,58" class="demo-line" />
+                    <circle id="demoDot" cx="260" cy="58" r="4" class="demo-dot" />
+                  </svg>
+                </div>
+              </div>
+
+              <button id="demoWaterBtn" type="button" class="demo-trigger">Simulate Watering</button>
+            </div>
+          </div>
         </div>
-        <div class="moisture-row">
-          <span class="moisture-value">68%</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill" style="width: 68%; background: var(--accent);"></div>
-        </div>
-        <div class="card-footer">
-          <span>Updated just now</span>
-          <span>Live Soil Sync</span>
+
+        <div class="scroll-cue" aria-hidden="true">
+          <span class="scroll-cue-line"></span>
+          <span>Scroll</span>
+          <span class="scroll-cue-line"></span>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works" class="steps-grid">
-      <article class="glass-card step-card">
-        <span class="step-num">1</span>
-        <h3>Drop It in the Pot</h3>
-        <p>
-          Insert the corrosion-resistant capacitive probe into your soil
-        </p>
-      </article>
+    <!-- 1. Daylight Setup — Rising Sheet + Full-Bleed Horizontal Arc Glide -->
+    <section id="setup" class="band band-setup" data-scene="1" data-theme="light">
+      <div class="setup-sheet">
+        <img class="flora flora-light-tr sway" src="./cmps/imgs/leaf-frond.svg" alt="" aria-hidden="true" draggable="false" />
+        <img class="flora flora-light-bl sway-alt" src="./cmps/imgs/leaf-monstera.svg" alt="" aria-hidden="true" draggable="false" />
 
-      <article class="glass-card step-card">
-        <span class="step-num">2</span>
-        <h3>Scan &amp; Pair Instantly</h3>
-        <p>
-          Connect to Wi-Fi once and scan the QR sticker. Your plant appears immediately
-        </p>
-      </article>
+        <div class="wrap setup-head">
+          <div>
+            <p class="eyebrow">Setup</p>
+            <h2>In the pot in a minute.</h2>
+          </div>
+          <div class="setup-track-bar" aria-hidden="true">
+            <div class="setup-track-fill"></div>
+          </div>
+        </div>
 
-      <article class="glass-card step-card">
-        <span class="step-num">3</span>
-        <h3>Water With Confidence</h3>
-        <p>
-          Calibrate to your exact potting mix from your phone and get clear alerts
-        </p>
-      </article>
-    </section>
-
-    <section class="glass-card specs-card">
-      <h2>Built for Effortless Plant Care</h2>
-      <div class="specs-grid">
-        <div class="spec-item">
-          <strong>Multi-Month Battery</strong>
-          <span>Runs on 3 standard AA batteries with ultra-low-power deep sleep</span>
-        </div>
-        <div class="spec-item">
-          <strong>iOS &amp; Android Webapp</strong>
-          <span>Add straight to your home screen—no App Store download needed</span>
-        </div>
-        <div class="spec-item">
-          <strong>Custom Soil Calibration</strong>
-          <span>One-tap Dry and Wet calibration tailored to each plant's soil</span>
-        </div>
-        <div class="spec-item">
-          <strong>Private by Design</strong>
-          <span>Your plant list lives on your device with zero tracking or accounts</span>
+        <div id="flowViewport" class="flow-viewport">
+          <ol id="flowTrack" class="flow-list">
+            <li class="flow-item">
+              <span class="flow-num" aria-hidden="true">01</span>
+              <h3>Set it in the soil</h3>
+              <p>Push the probe near the roots. The snap-fit shell keeps stray splashes off the electronics—no screws or rubber seals to fuss with.</p>
+            </li>
+            <li class="flow-item">
+              <span class="flow-num" aria-hidden="true">02</span>
+              <h3>Scan the shell</h3>
+              <p>Connect to Wi-Fi once and point your phone camera at the QR code on top. The sensor pairs straight into your browser.</p>
+            </li>
+            <li class="flow-item">
+              <span class="flow-num" aria-hidden="true">03</span>
+              <h3>Pick a dry line</h3>
+              <p>Set the moisture level that fits the plant, pin Kairo to your home screen, and wait for it to dip.</p>
+            </li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="glass-card cta-card">
-      <h2>Already have a Kairo sensor?</h2>
-      <p>Open the dashboard to pair your device or check your plants</p>
-      <a href="/app.html" class="pill-btn accent nav-link">Go to Dashboard</a>
+    <!-- 2. Blueprint Alert Lab — Converging Horizontal Split-Merge -->
+    <section id="alerts" class="band band-lab" data-scene="2">
+      <div class="lab-sticky">
+        <div class="wrap lab-grid">
+          <div class="lab-copy">
+            <p class="eyebrow">Custom Thresholds</p>
+            <h2>Every plant drinks<br />at its own pace.</h2>
+            <p class="band-sub">
+              A cactus wants bone-dry soil; a fern wants damp roots. Set an exact percentage for each pot and see the moment it crosses.
+            </p>
+          </div>
+
+          <div class="lab-panel">
+            <div class="lab-row">
+              <span class="mono-tag">SENSOR #A84F1C • LIVE READING</span>
+              <span id="labPill" class="status-pill status-ok">Healthy</span>
+            </div>
+
+            <div class="lab-metrics">
+              <div><span class="lab-val">34%</span><span class="lab-cap">Current Moisture</span></div>
+              <div><span id="labThreshVal" class="lab-val accent-txt">30%</span><span class="lab-cap">Dry Threshold</span></div>
+            </div>
+
+            <div class="lab-gauge">
+              <div id="labFill" class="lab-fill" style="width: 34%;"></div>
+              <div id="labMarker" class="lab-marker" style="left: 30%;"></div>
+            </div>
+
+            <label class="lab-slider">
+              <span>Adjust threshold</span>
+              <input id="labRange" type="range" min="15" max="60" value="30" />
+            </label>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <footer class="landing-footer">
-      <span>Kairo Smart Plant Monitor</span>
-      <a href="/app.html">Open App</a>
-    </footer>
+    <!-- 3. Greenhouse Canopy Bento — Diagonal Fan-Out + Live Wave Draw -->
+    <section id="highlights" class="band band-greenhouse" data-scene="3">
+      <div class="gh-sticky">
+        <img class="flora flora-gh sway" src="./cmps/imgs/leaf-frond.svg" alt="" aria-hidden="true" draggable="false" />
+
+        <div class="wrap">
+          <div class="band-head gh-head">
+            <p class="eyebrow">Day to day</p>
+            <h2>Quiet hardware. Fast dashboard.</h2>
+          </div>
+
+          <div class="bento">
+            <article class="tile tile-wide" style="--tx: -74px; --ty: -34px; --rot: -2.4deg; --ox: -36px">
+              <span class="tile-tag">Power</span>
+              <div class="tile-val">3× AA</div>
+              <p>Runs for months on standard cells. Wakes briefly to read the soil, sends the number, and sleeps again.</p>
+              <div class="sleep-pulse" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            </article>
+
+            <article class="tile tile-tall" style="--tx: 86px; --ty: 34px; --rot: 2.8deg; --ox: 40px">
+              <img class="tile-leaf" src="./cmps/imgs/leaf-monstera.svg" alt="" aria-hidden="true" draggable="false" />
+              <span class="tile-tag">History</span>
+              <div class="tile-val">90 Days</div>
+              <p>Three months of moisture curves per pot, so you can see how fast a plant dries out across seasons.</p>
+              <svg viewBox="0 0 180 64" class="mini-wave" aria-hidden="true">
+                <path d="M0,18 L28,44 L52,52 L64,12 L98,38 L126,54 L138,16 L180,46" />
+              </svg>
+            </article>
+
+            <article class="tile" style="--tx: -62px; --ty: 56px; --rot: 2.1deg; --ox: -28px">
+              <span class="tile-tag">Accounts</span>
+              <div class="tile-val">0</div>
+              <p>No logins, subscriptions, or cloud profiles. Your plant list stays on your own device.</p>
+            </article>
+
+            <article class="tile" style="--tx: 46px; --ty: 76px; --rot: -2.2deg; --ox: 24px">
+              <span class="tile-tag">Webapp</span>
+              <div class="tile-val">iOS &amp; Android</div>
+              <p>Runs in Safari or Chrome and pins to your home screen—no App Store download required.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Subterranean Root-Zone Hardware — Sticky Cutaway Dive -->
+    <section id="hardware" class="band band-roots" data-scene="4">
+      <div class="hw-sticky-stage">
+        <div class="wrap specs-grid">
+          <div>
+            <p class="eyebrow">Hardware</p>
+            <h2>Built to live in damp soil.</h2>
+
+            <figure class="probe-card" aria-label="Kairo hardware and root zone diagram">
+              <svg viewBox="0 0 280 225" class="probe-svg">
+                <!-- Living sprout above the soil line -->
+                <path d="M62,102 C62,74 52,50 32,34" class="p-sprout" />
+                <path d="M56,74 C28,68 18,44 34,30 C52,38 62,56 58,74 Z" class="p-leaf" />
+                <path d="M62,84 C82,66 98,46 84,26 C68,40 60,62 62,84 Z" class="p-leaf" />
+
+                <!-- Organic soil horizon -->
+                <path d="M8,104 Q70,96 140,104 T272,102" class="p-horizon" />
+
+                <!-- Scroll-scrubbed branching roots underground -->
+                <path d="M62,104 C58,132 42,150 28,176 M58,128 C76,146 92,162 114,174 M60,118 C44,132 28,138 18,152 M80,148 C84,170 76,188 64,204" class="p-root" />
+
+                <!-- Kairo sensor shell + capacitive stem -->
+                <rect x="122" y="26" width="60" height="58" rx="13" class="p-shell" />
+                <rect x="137" y="40" width="30" height="30" rx="4" class="p-qr" />
+                <path d="M142,84 L162,84 L158,196 Q152,204 146,196 Z" class="p-stem" />
+                <line x1="152" y1="108" x2="152" y2="186" class="p-sense" />
+                <circle cx="152" cy="148" r="24" class="p-field" />
+
+                <!-- Callouts -->
+                <line x1="182" y1="54" x2="214" y2="54" class="p-call" />
+                <line x1="160" y1="148" x2="214" y2="148" class="p-call" />
+                <text x="218" y="57" class="p-lbl">Snap-fit</text>
+                <text x="218" y="151" class="p-lbl">Capacitive</text>
+              </svg>
+            </figure>
+          </div>
+
+          <div class="spec-rail-wrap">
+            <div class="spec-depth-rail" aria-hidden="true">
+              <div class="spec-depth-fill"></div>
+            </div>
+            <dl class="spec-rows">
+              <div class="spec-row">
+                <span class="spec-idx">01 / SENSING</span>
+                <dt>Capacitive probe</dt>
+                <dd>Reads moisture through the casing—no exposed metal pads to rust in wet soil.</dd>
+              </div>
+              <div class="spec-row">
+                <span class="spec-idx">02 / ENCLOSURE</span>
+                <dt>Snap-fit shell</dt>
+                <dd>Tool-free housing shields the board and batteries from everyday watering splashes.</dd>
+              </div>
+              <div class="spec-row">
+                <span class="spec-idx">03 / POWER</span>
+                <dt>Deep-sleep cycle</dt>
+                <dd>Stays asleep between readings instead of idling on Wi-Fi, stretching three AA cells for months.</dd>
+              </div>
+              <div class="spec-row">
+                <span class="spec-idx">04 / PAIRING</span>
+                <dt>Browser-native QR</dt>
+                <dd>Each sensor carries its own code—scan once to link it straight to local storage.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Botanical Horizon CTA + Footer -->
+    <section id="launch" class="band band-cta" data-scene="5">
+      <div class="cta-glow" aria-hidden="true"></div>
+      <img class="flora flora-cta-l sway" src="./cmps/imgs/leaf-frond.svg" alt="" aria-hidden="true" draggable="false" />
+      <img class="flora flora-cta-r sway-alt" src="./cmps/imgs/leaf-frond.svg" alt="" aria-hidden="true" draggable="false" />
+
+      <div class="wrap cta-inner">
+        <p class="eyebrow">Dashboard</p>
+        <h2>Have a sensor in hand?</h2>
+        <p class="cta-copy">Open the webapp to check your plants or pair a new pot.</p>
+        <a href="/app.html" class="pill-btn accent nav-link cta-lg">Open Dashboard →</a>
+      </div>
+
+      <footer class="site-footer">
+        <div class="wrap site-footer-inner">
+          <span>Kairo</span>
+          <a href="/app.html">Open Webapp</a>
+        </div>
+      </footer>
+    </section>
   </main>
+
+  <script src="./cmps/scps/bg.js" defer></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
+      const smooth = (t) => t * t * (3 - 2 * t);
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+      const root = document.documentElement;
+      const heroBand = $("heroBand");
+      const setupBand = $("setup");
+      const flowViewport = $("flowViewport");
+      const flowTrack = $("flowTrack");
+      const flowCards = [...flowTrack.querySelectorAll(".flow-item")];
+      const labBand = $("alerts");
+      const ghBand = $("highlights");
+      const hwBand = $("hardware");
+      const specRows = [...hwBand.querySelectorAll(".spec-row")];
+      const ctaBand = $("launch");
+      const scenes = [...document.querySelectorAll("[data-scene]")];
+
+      const keys = ["total", "hero", "sheet", "setup", "lab", "gh", "hw", "cta"];
+      const tgt = Object.fromEntries(keys.map((k) => [k, 0]));
+      const cur = { ...tgt };
+      let activeScene = -1, raf = 0, lastTs = 0;
+
+      function measureTargets() {
+        const vh = innerHeight;
+        const maxScroll = Math.max(1, root.scrollHeight - vh);
+        tgt.total = clamp(scrollY / maxScroll);
+
+        const setupRect = setupBand.getBoundingClientRect();
+        document.body.classList.toggle("on-light", setupRect.top <= 56 && setupRect.bottom >= 56);
+
+        // Sync active section index with bg.js
+        const probeY = vh * 0.45;
+        let idx = activeScene < 0 ? 0 : activeScene;
+        for (let i = 0; i < scenes.length; i++) {
+          const r = scenes[i].getBoundingClientRect();
+          if (r.top <= probeY && r.bottom >= probeY) { idx = i; break; }
+        }
+        if (idx !== activeScene) {
+          activeScene = idx;
+          dispatchEvent(new CustomEvent("kairo:scene", { detail: { index: idx, total: scenes.length } }));
+        }
+
+        // 0. Hero pullback as Setup rises over it
+        tgt.hero = clamp((vh - setupRect.top) / (vh * 0.92));
+
+        // 1. Setup sheet flatten + continuous horizontal sweep
+        tgt.sheet = clamp((vh * 0.92 - setupRect.top) / (vh * 0.85));
+        const setupSpan = Math.max(1, setupBand.offsetHeight - vh * 0.65);
+        tgt.setup = clamp((vh * 0.35 - setupRect.top) / setupSpan);
+
+        // 2. Alerts split-merge progress
+        const labRect = labBand.getBoundingClientRect();
+        tgt.lab = clamp((vh * 0.85 - labRect.top) / Math.max(1, labBand.offsetHeight - vh * 0.15));
+
+        // 3. Greenhouse diagonal bento progress
+        const ghRect = ghBand.getBoundingClientRect();
+        tgt.gh = clamp((vh * 0.85 - ghRect.top) / Math.max(1, ghBand.offsetHeight - vh * 0.15));
+
+        // 4. Hardware subterranean dive progress
+        const hwRect = hwBand.getBoundingClientRect();
+        tgt.hw = clamp((vh * 0.82 - hwRect.top) / Math.max(1, hwBand.offsetHeight - vh * 0.18));
+
+        // 5. CTA horizon bloom progress
+        const ctaRect = ctaBand.getBoundingClientRect();
+        tgt.cta = clamp((vh - ctaRect.top) / (vh * 0.78));
+      }
+
+      function paint() {
+        root.style.setProperty("--scroll-total", cur.total.toFixed(4));
+        if (reduced.matches || innerWidth <= 860 || innerHeight <= 620) {
+          flowTrack.style.transform = "";
+          flowCards.forEach((c) => { c.style.transform = ""; });
+          return;
+        }
+
+        // 0. Hero
+        heroBand.style.setProperty("--hero-p", smooth(cur.hero).toFixed(4));
+
+        // 1. Setup
+        setupBand.style.setProperty("--sheet-open", smooth(cur.sheet).toFixed(4));
+        const setupT = smooth(clamp(cur.setup / 0.94));
+        setupBand.style.setProperty("--setup-p", setupT.toFixed(4));
+
+        const maxShift = Math.max(0, flowTrack.scrollWidth - flowViewport.clientWidth);
+        flowTrack.style.transform = `translate3d(${(-setupT * maxShift).toFixed(1)}px, 0, 0)`;
+        flowCards.forEach((card, i) => {
+          const phase = setupT * Math.PI * 1.35 - i * 0.85;
+          const arcY = Math.sin(phase) * -16;
+          const tilt = Math.cos(phase) * -1.35;
+          card.style.transform = `translate3d(0, ${arcY.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+        });
+
+        // 2. Alerts
+        labBand.style.setProperty("--lab-in", smooth(clamp(cur.lab / 0.44)).toFixed(4));
+        labBand.style.setProperty("--lab-out", smooth(clamp((cur.lab - 0.8) / 0.2)).toFixed(4));
+        labBand.style.setProperty("--lab-pan", cur.lab.toFixed(4));
+
+        // 3. Greenhouse Highlights
+        ghBand.style.setProperty("--gh-p", cur.gh.toFixed(4));
+        ghBand.style.setProperty("--gh-in", smooth(clamp(cur.gh / 0.46)).toFixed(4));
+        ghBand.style.setProperty("--gh-out", smooth(clamp((cur.gh - 0.8) / 0.2)).toFixed(4));
+        ghBand.style.setProperty("--gh-wave", smooth(clamp((cur.gh - 0.14) / 0.56)).toFixed(4));
+
+        // 4. Hardware Cutaway Dive
+        const rootP = smooth(clamp(cur.hw / 0.9));
+        hwBand.style.setProperty("--root-p", rootP.toFixed(4));
+        const focusPos = rootP * (specRows.length - 1);
+        specRows.forEach((row, i) => {
+          const f = smooth(clamp(1 - Math.abs(focusPos - i) * 0.92));
+          row.style.setProperty("--f", f.toFixed(4));
+        });
+
+        // 5. CTA Horizon
+        ctaBand.style.setProperty("--cta-p", smooth(cur.cta).toFixed(4));
+      }
+
+      function tick(ts) {
+        const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+        lastTs = ts;
+        const alpha = 1 - Math.exp(-12 * dt);
+
+        let maxDiff = 0;
+        for (const k of keys) {
+          const d = tgt[k] - cur[k];
+          if (Math.abs(d) > maxDiff) maxDiff = Math.abs(d);
+          cur[k] = Math.abs(d) < 0.0003 ? tgt[k] : cur[k] + d * alpha;
+        }
+        paint();
+
+        if (maxDiff >= 0.0003) {
+          raf = requestAnimationFrame(tick);
+        } else {
+          raf = 0;
+          lastTs = 0;
+        }
+      }
+
+      function onScroll() {
+        measureTargets();
+        if (!raf) raf = requestAnimationFrame(tick);
+      }
+
+      addEventListener("scroll", onScroll, { passive: true });
+      addEventListener("resize", () => {
+        measureTargets();
+        for (const k of keys) cur[k] = tgt[k];
+        paint();
+      }, { passive: true });
+
+      // Hero phone watering demo
+      const states = [
+        ["Needs Water", "status-dry", "24%", "Soil is dry", "var(--danger)", 58, "Simulate Watering",
+         "M0,18 L34,42 L68,54 L82,14 L120,40 L158,56 L174,16 L216,44 L260,58"],
+        ["Healthy", "status-ok", "82%", "Freshly watered", "var(--accent)", 14, "Reset to Dry Soil",
+         "M0,18 L34,42 L68,54 L82,14 L120,40 L158,56 L174,16 L216,44 L244,58 L260,14"],
+      ];
+      let wet = 0;
+      $("demoWaterBtn").addEventListener("click", (e) => {
+        wet ^= 1;
+        const r = e.currentTarget.getBoundingClientRect();
+        dispatchEvent(new CustomEvent("kairo:demo-water", {
+          detail: { watered: !!wet, x: r.left + r.width / 2, y: r.top + r.height / 2 },
+        }));
+        const [label, cls, pct, hint, col, cy, cta, path] = states[wet];
+        $("demoPill").textContent = label;
+        $("demoPill").className = "status-pill " + cls;
+        $("demoPct").textContent = pct;
+        $("demoHint").textContent = hint;
+        Object.assign($("demoBar").style, { width: pct, background: col });
+        $("demoLine").setAttribute("d", path);
+        $("demoArea").setAttribute("d", path + " L260,76 L0,76 Z");
+        $("demoDot").setAttribute("cy", cy);
+        $("demoDot").style.fill = col;
+        e.currentTarget.textContent = cta;
+      });
+
+      // Alert Threshold Lab (live simulated reading = 34%)
+      const syncLab = (val) => {
+        $("labThreshVal").textContent = val + "%";
+        $("labMarker").style.left = val + "%";
+        const [txt, cls, col] = 34 < val
+          ? ["Needs Water", "status-dry", "var(--danger)"]
+          : 34 <= val + 8
+            ? ["Getting Dry", "status-warn", "var(--warn)"]
+            : ["Healthy", "status-ok", "var(--accent)"];
+        $("labPill").textContent = txt;
+        $("labPill").className = "status-pill " + cls;
+        $("labFill").style.background = col;
+      };
+      $("labRange").addEventListener("input", (e) => syncLab(+e.target.value));
+      syncLab(30);
+
+      // Initial snap on first paint
+      measureTargets();
+      for (const k of keys) cur[k] = tgt[k];
+      paint();
+    })();
+  </script>
 </body>
 </html>

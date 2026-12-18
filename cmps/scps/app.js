@@ -3,360 +3,271 @@ import { renderHistoryChart, bindChartScrubbing } from "./chart.js";
 
 const STORAGE_KEY = "kairo_plants_v1";
 const TOKEN_RE = /^[a-f0-9]{16}$/i;
+const $ = (id) => document.getElementById(id);
 
-let plants = [];
-const readings = new Map();
-const chartRanges = new Map();
-let editingToken = null;
-let pollTimer = null;
+const state = {
+  plants: [],
+  readings: new Map(),
+  ranges: new Map(),
+  editing: null,
+  timer: null
+};
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const savePlants = () =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plants));
+
+const calSummary = (r) =>
+  typeof r?.rawMv === "number"
+    ? `(Live: ${r.rawMv} mV | Dry: ${r.dryMv} | Wet: ${r.wetMv})`
+    : "(Waiting for first reading)";
 
 function extractToken(raw) {
-  const value = String(raw || "").trim();
-  if (TOKEN_RE.test(value)) return value.toLowerCase();
+  const val = String(raw || "").trim();
+  if (TOKEN_RE.test(val)) return val.toLowerCase();
   try {
-    const d = new URL(value).searchParams.get("d");
-    if (d && TOKEN_RE.test(d)) return d.toLowerCase();
+    const d = new URL(val).searchParams.get("d");
+    return d && TOKEN_RE.test(d) ? d.toLowerCase() : null;
   } catch {
-    // Not a URL
+    return null;
   }
-  return null;
-}
-
-function savePlants() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(plants));
-}
-
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
 }
 
 function timeAgo(ts) {
   if (!ts) return "No data yet";
-  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (sec < 60) return "Just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.floor(hr / 24)}d ago`;
+  const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (s < 60) return "Just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
 }
 
-async function loadPlants() {
+function loadPlants() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    plants = Array.isArray(saved) ? saved : [];
+    state.plants = Array.isArray(saved) ? saved : [];
   } catch {
-    plants = [];
+    state.plants = [];
   }
 
-  // Handle QR code auto-pairing: https://your-site.pages.dev/?d=<16-char-token>
-  const params = new URLSearchParams(window.location.search);
-  const scanned = extractToken(params.get("d"));
+  const scanned = extractToken(new URLSearchParams(location.search).get("d"));
   if (scanned) {
-    if (!plants.some((p) => p.token === scanned)) {
-      plants.push({
+    if (!state.plants.some((p) => p.token === scanned)) {
+      state.plants.push({
         token: scanned,
-        name: `Plant ${plants.length + 1}`,
+        name: `Plant ${state.plants.length + 1}`,
         threshold: 30
       });
       savePlants();
     }
-    window.history.replaceState({}, "", window.location.pathname);
+    history.replaceState({}, "", location.pathname);
   }
 }
 
-async function connectSensors() {
+async function fetchReadings() {
   await Promise.all(
-    plants.map(async (plant) => {
+    state.plants.map(async ({ token }) => {
       try {
-        const res = await fetch(`/api/moisture?d=${encodeURIComponent(plant.token)}`, {
+        const res = await fetch(`/api/moisture?d=${encodeURIComponent(token)}`, {
           cache: "no-store"
         });
         const data = await res.json();
-        if (!res.ok) {
-          readings.set(plant.token, { error: data.error || "Waiting for sensor" });
-        } else {
-          readings.set(plant.token, data);
-        }
+        state.readings.set(token, res.ok ? data : { error: data.error || "Waiting for sensor" });
       } catch {
-        readings.set(plant.token, { error: "Offline" });
+        state.readings.set(token, { error: "Offline" });
       }
     })
   );
 }
 
-function scheduleNextPoll() {
-  clearTimeout(pollTimer);
-  if (plants.length === 0) return;
+function schedulePoll() {
+  clearTimeout(state.timer);
+  if (!state.plants.length) return;
 
-  const anyFastSync = [...readings.values()].some((r) => r && r.fastSync);
-  const delayMs = anyFastSync ? 30_000 : 300_000;
-
-  pollTimer = setTimeout(async () => {
+  const fast = [...state.readings.values()].some((r) => r?.fastSync);
+  state.timer = setTimeout(async () => {
     if (!document.hidden) {
-      await connectSensors();
-      await updateDashboard();
-    }
-    scheduleNextPoll();
-  }, delayMs);
-}
-
-async function updateDashboard() {
-  const listEl = document.getElementById("plantList");
-  const emptyEl = document.getElementById("emptyState");
-  const statusEl = document.getElementById("summaryStatus");
-  const subEl = document.getElementById("summarySub");
-
-  if (plants.length === 0) {
-    listEl.innerHTML = "";
-    emptyEl.classList.remove("hidden");
-    statusEl.textContent = "Welcome to Kairo";
-    subEl.textContent = "Scan a sensor QR code or tap + Add Plant";
-    return;
-  }
-
-  emptyEl.classList.add("hidden");
-
-  let dryCount = 0;
-  let waitingCount = 0;
-
-  listEl.innerHTML = plants.map((plant) => {
-    const r = readings.get(plant.token);
-    const days = chartRanges.get(plant.token) || 90;
-    const hasReading = r && typeof r.moisture === "number";
-
-    let pillClass = "status-wait";
-    let pillText = "Waiting";
-    let barColor = "var(--warn)";
-    let pctText = "--%";
-    let barWidth = 0;
-    let footerText = r?.error || "Waiting for first sync";
-
-    if (hasReading) {
-      pctText = `${r.moisture}%`;
-      barWidth = r.moisture;
-      footerText = `Updated ${timeAgo(r.updatedAt)}${r.fastSync ? " • Live Sync" : ""}`;
-
-      if (r.moisture < plant.threshold) {
-        dryCount++;
-        pillClass = "status-dry";
-        pillText = "Needs Water";
-        barColor = "var(--danger)";
-      } else {
-        pillClass = "status-ok";
-        pillText = "Healthy";
-        barColor = "var(--accent)";
-      }
+      await fetchReadings();
+      render();
     } else {
-      waitingCount++;
+      schedulePoll();
     }
-
-    return `
-      <article class="glass-card plant-card">
-        <div class="plant-top">
-          <div>
-            <div class="plant-name">${escapeHtml(plant.name)}</div>
-            <div class="plant-meta">Water below ${plant.threshold}% • ID ${plant.token.slice(0, 6)}</div>
-          </div>
-          <span class="status-pill ${pillClass}">${pillText}</span>
-        </div>
-
-        <div class="moisture-row">
-          <span class="moisture-value">${pctText}</span>
-        </div>
-
-        <div class="bar-track">
-          <div class="bar-fill" style="width:${barWidth}%; background:${barColor};"></div>
-        </div>
-
-        ${renderHistoryChart(plant, r, days)}
-
-        <div class="card-footer">
-          <span>${escapeHtml(footerText)}</span>
-          <button class="edit-link" data-edit="${plant.token}">Edit / Calibrate</button>
-        </div>
-      </article>
-    `;
-  }).join("");
-
-  if (dryCount > 0) {
-    statusEl.textContent = `${dryCount} plant${dryCount > 1 ? "s" : ""} need water`;
-    subEl.textContent = "Check highlighted cards below";
-  } else if (waitingCount === plants.length) {
-    statusEl.textContent = "Waiting for sensors";
-    subEl.textContent = "Insert batteries and connect Kairo-Setup Wi-Fi";
-  } else {
-    statusEl.textContent = "All plants look happy";
-    subEl.textContent = `Monitoring ${plants.length} sensor${plants.length > 1 ? "s" : ""}`;
-  }
-
-  scheduleNextPoll();
+  }, fast ? 30_000 : 300_000);
 }
 
-function openPlantModal(token = null) {
-  const modal = document.getElementById("plantModal");
-  const title = document.getElementById("modalTitle");
-  const nameInput = document.getElementById("plantNameInput");
-  const tokenInput = document.getElementById("plantTokenInput");
-  const thresholdInput = document.getElementById("thresholdInput");
-  const thresholdLabel = document.getElementById("thresholdLabel");
-  const deleteBtn = document.getElementById("deletePlantBtn");
-  const calBox = document.getElementById("calibrationBox");
-  const calMeta = document.getElementById("calMeta");
-  const calStatus = document.getElementById("calStatus");
+function renderCard(plant) {
+  const r = state.readings.get(plant.token);
+  const hasData = typeof r?.moisture === "number";
+  const isDry = hasData && r.moisture < plant.threshold;
 
-  editingToken = token;
-  calStatus.textContent = "";
+  const [pillClass, pillText, barColor] = !hasData
+    ? ["status-wait", "Waiting", "var(--warn)"]
+    : isDry
+      ? ["status-dry", "Needs Water", "var(--danger)"]
+      : ["status-ok", "Healthy", "var(--accent)"];
 
-  if (token) {
-    const plant = plants.find((p) => p.token === token);
-    const r = readings.get(token);
-    title.textContent = "Edit Plant";
-    nameInput.value = plant.name;
-    tokenInput.value = plant.token;
-    tokenInput.disabled = true;
-    thresholdInput.value = plant.threshold;
-    thresholdLabel.textContent = `${plant.threshold}%`;
-    deleteBtn.classList.remove("hidden");
-    calBox.classList.remove("hidden");
-    calMeta.textContent = r && typeof r.rawMv === "number"
-      ? `(Live: ${r.rawMv} mV | Dry: ${r.dryMv} | Wet: ${r.wetMv})`
-      : "(Waiting for first reading)";
-  } else {
-    title.textContent = "Add Plant";
-    nameInput.value = "";
-    tokenInput.value = "";
-    tokenInput.disabled = false;
-    thresholdInput.value = 30;
-    thresholdLabel.textContent = "30%";
-    deleteBtn.classList.add("hidden");
-    calBox.classList.add("hidden");
-  }
+  const footer = hasData
+    ? `Updated ${timeAgo(r.updatedAt)}${r.fastSync ? " • Live Sync" : ""}`
+    : r?.error || "Waiting for first sync";
 
-  modal.showModal();
+  return `
+    <article class="glass-card plant-card">
+      <div class="plant-top">
+        <div>
+          <div class="plant-name">${escapeHtml(plant.name)}</div>
+          <div class="plant-meta">Water below ${plant.threshold}% • ID ${plant.token.slice(0, 6)}</div>
+        </div>
+        <span class="status-pill ${pillClass}">${pillText}</span>
+      </div>
+      <div class="moisture-row">
+        <span class="moisture-value">${hasData ? `${r.moisture}%` : "--%"}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${hasData ? r.moisture : 0}%; background:${barColor};"></div>
+      </div>
+      ${renderHistoryChart(plant, r, state.ranges.get(plant.token) || 90)}
+      <div class="card-footer">
+        <span>${escapeHtml(footer)}</span>
+        <button class="edit-link" data-edit="${plant.token}">Edit / Calibrate</button>
+      </div>
+    </article>`;
 }
 
-async function runCalibration(action) {
-  if (!editingToken) return;
-  const calStatus = document.getElementById("calStatus");
-  const calMeta = document.getElementById("calMeta");
-  calStatus.textContent = "Saving calibration...";
+function render() {
+  const empty = !state.plants.length;
+  $("emptyState").classList.toggle("hidden", !empty);
+  $("plantList").innerHTML = empty ? "" : state.plants.map(renderCard).join("");
 
+  let dry = 0;
+  let ready = 0;
+  for (const p of state.plants) {
+    const m = state.readings.get(p.token)?.moisture;
+    if (typeof m === "number") {
+      ready++;
+      if (m < p.threshold) dry++;
+    }
+  }
+
+  const [title, sub] = empty
+    ? ["Welcome to Kairo", "Scan a sensor QR code or tap + Add Plant"]
+    : dry > 0
+      ? [dry === 1 ? "1 plant needs water" : `${dry} plants need water`, "Check highlighted cards below"]
+      : ready === 0
+        ? ["Waiting for sensors", "Insert batteries and connect Kairo-Setup Wi-Fi"]
+        : ["All plants look happy", `Monitoring ${state.plants.length} sensor${state.plants.length > 1 ? "s" : ""}`];
+
+  $("summaryStatus").textContent = title;
+  $("summarySub").textContent = sub;
+  schedulePoll();
+}
+
+function openModal(token = null) {
+  const plant = state.plants.find((p) => p.token === token);
+  state.editing = plant ? token : null;
+
+  $("modalTitle").textContent = plant ? "Edit Plant" : "Add Plant";
+  $("plantNameInput").value = plant?.name || "";
+  $("plantTokenInput").value = plant?.token || "";
+  $("plantTokenInput").disabled = Boolean(plant);
+  $("thresholdInput").value = plant?.threshold ?? 30;
+  $("thresholdLabel").textContent = `${plant?.threshold ?? 30}%`;
+  $("deletePlantBtn").classList.toggle("hidden", !plant);
+  $("calibrationBox").classList.toggle("hidden", !plant);
+  $("calMeta").textContent = calSummary(state.readings.get(token));
+  $("calStatus").textContent = "";
+  $("plantModal").showModal();
+}
+
+async function calibrate(action) {
+  if (!state.editing) return;
+  $("calStatus").textContent = "Saving calibration...";
   try {
     const res = await fetch("/api/moisture", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: editingToken, action })
+      body: JSON.stringify({ token: state.editing, action })
     });
     const data = await res.json();
-    if (!res.ok) {
-      calStatus.textContent = data.error || "Calibration failed";
-      return;
-    }
-    readings.set(editingToken, data);
-    calMeta.textContent = `(Live: ${data.rawMv} mV | Dry: ${data.dryMv} | Wet: ${data.wetMv})`;
-    calStatus.textContent = `Saved ${action.toUpperCase()} point! Now reading ${data.moisture}%.`;
-    await updateDashboard();
+    if (!res.ok) return ($("calStatus").textContent = data.error || "Calibration failed");
+
+    state.readings.set(state.editing, data);
+    $("calMeta").textContent = calSummary(data);
+    $("calStatus").textContent = `Saved ${action.toUpperCase()}! Now ${data.moisture}%.`;
+    render();
   } catch {
-    calStatus.textContent = "Network error while calibrating.";
+    $("calStatus").textContent = "Network error while calibrating.";
   }
 }
 
-async function initializeDashboard() {
-  document.getElementById("refreshBtn").addEventListener("click", refreshReadings);
-  document.getElementById("addPlantBtn").addEventListener("click", () => openPlantModal());
-  document.getElementById("emptyAddBtn").addEventListener("click", () => openPlantModal());
+function bindEvents() {
+  $("refreshBtn").onclick = refresh;
+  $("addPlantBtn").onclick = () => openModal();
+  $("emptyAddBtn").onclick = () => openModal();
+  $("cancelModalBtn").onclick = () => $("plantModal").close();
+  $("calDryBtn").onclick = () => calibrate("dry");
+  $("calWetBtn").onclick = () => calibrate("wet");
+  $("thresholdInput").oninput = (e) => ($("thresholdLabel").textContent = `${e.target.value}%`);
 
-    const plantListEl = document.getElementById("plantList");
-    bindChartScrubbing(plantListEl, readings);
-
-    plantListEl.addEventListener("click", (e) => {
-      const rangeBtn = e.target.closest("[data-chart-days]");
-      if (rangeBtn) {
-        chartRanges.set(rangeBtn.dataset.chartToken, Number(rangeBtn.dataset.chartDays));
-        updateDashboard();
-        return;
-      }
-
-      const editBtn = e.target.closest("[data-edit]");
-      if (editBtn) openPlantModal(editBtn.dataset.edit);
-    });
-  const modal = document.getElementById("plantModal");
-  const thresholdInput = document.getElementById("thresholdInput");
-  thresholdInput.addEventListener("input", () => {
-    document.getElementById("thresholdLabel").textContent = `${thresholdInput.value}%`;
-  });
-
-  document.getElementById("cancelModalBtn").addEventListener("click", () => modal.close());
-
-  document.getElementById("deletePlantBtn").addEventListener("click", async () => {
-    if (!editingToken) return;
-    plants = plants.filter((p) => p.token !== editingToken);
-    readings.delete(editingToken);
+  $("deletePlantBtn").onclick = () => {
+    state.plants = state.plants.filter((p) => p.token !== state.editing);
+    state.readings.delete(state.editing);
     savePlants();
-    modal.close();
-    await updateDashboard();
-  });
+    $("plantModal").close();
+    render();
+  };
 
-  document.getElementById("calDryBtn").addEventListener("click", () => runCalibration("dry"));
-  document.getElementById("calWetBtn").addEventListener("click", () => runCalibration("wet"));
-
-  document.getElementById("plantForm").addEventListener("submit", async (e) => {
+  $("plantForm").onsubmit = async (e) => {
     e.preventDefault();
-    const name = document.getElementById("plantNameInput").value.trim();
-    const token = editingToken || extractToken(document.getElementById("plantTokenInput").value);
-    const threshold = Number(thresholdInput.value);
+    const token = state.editing || extractToken($("plantTokenInput").value);
+    if (!token) return alert("Please enter a valid 16-character Kairo sensor code or QR link.");
 
-    if (!token) {
-      alert("Please enter a valid 16-character Kairo sensor code or QR link.");
-      return;
-    }
-
-    const existing = plants.find((p) => p.token === token);
-    if (existing) {
-      existing.name = name;
-      existing.threshold = threshold;
-    } else {
-      plants.push({ token, name, threshold });
-    }
+    const entry = {
+      token,
+      name: $("plantNameInput").value.trim(),
+      threshold: Number($("thresholdInput").value)
+    };
+    const idx = state.plants.findIndex((p) => p.token === token);
+    idx >= 0 ? (state.plants[idx] = entry) : state.plants.push(entry);
 
     savePlants();
-    modal.close();
-    await refreshReadings();
-  });
+    $("plantModal").close();
+    await refresh();
+  };
 
-  await updateDashboard();
+  const list = $("plantList");
+  bindChartScrubbing(list, state.readings);
+  list.onclick = (e) => {
+    const range = e.target.closest("[data-chart-days]");
+    if (range) {
+      state.ranges.set(range.dataset.chartToken, Number(range.dataset.chartDays));
+      return render();
+    }
+    const edit = e.target.closest("[data-edit]");
+    if (edit) openModal(edit.dataset.edit);
+  };
 }
 
-async function initApp() {
+const refresh = () =>
+  withLoading("Refreshing sensor readings...", async (loader) => {
+    loader.update("Fetching latest readings...", 40);
+    await fetchReadings();
+    loader.update("Updating your dashboard...", 85);
+    render();
+  });
+
+(async () => {
   await initLoader();
   localStorage.setItem("kairo_entered", "1");
   await withLoading("Preparing your garden...", async (loader) => {
     loader.update("Loading saved plants", 20);
-    await loadPlants();
-
+    loadPlants();
     loader.update("Connecting to sensors", 65);
-    await connectSensors();
-
+    await fetchReadings();
     loader.update("Finishing up", 90);
-    await initializeDashboard();
-
+    bindEvents();
+    render();
     loader.update("Loaded", 100);
   });
-}
-
-async function refreshReadings() {
-  return withLoading("Refreshing sensor readings...", async (loader) => {
-    loader.update("Fetching latest readings...", 40);
-    await connectSensors();
-
-    loader.update("Updating your dashboard...", 85);
-    await updateDashboard();
-  });
-}
-
-initApp().catch((error) => {
-  console.error("Kairo initialization failed:", error);
-});
+})().catch((err) => console.error("Kairo initialization failed:", err));
